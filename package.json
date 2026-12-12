@@ -1,0 +1,23 @@
+{
+  "name": "buzz",
+  "author": "Stavros Korokithakis",
+  "version": "1.0.0",
+  "keywords": ["pebble-app"],
+  "private": true,
+  "dependencies": {},
+  "pebble": {
+    "displayName": "Buzz",
+    "uuid": "2f0e6f0e-7d5a-4a1c-9b5e-3a9f2c6d8b41",
+    "sdkVersion": "3",
+    "enableMultiJS": true,
+    "targetPlatforms": [
+      "gabbro"
+    ],
+    "watchapp": {
+      "watchface": false
+    },
+    "resources": {
+      "media": []
+    }
+  }
+}
