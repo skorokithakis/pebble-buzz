@@ -7,15 +7,19 @@
 #define PULSE_ON_MS 120
 #define PULSE_GAP_MS 280
 
+// The ring hugs the screen edge and stays thin so the display reads as a plain
+// watchface rather than a timer. Six pixels is the narrowest thickness that
+// still renders clearly against the black background.
+#define RING_THICKNESS 6
+
 static Window *s_window;
-static TextLayer *s_minutes_layer;
-static TextLayer *s_label_layer;
-static TextLayer *s_done_layer;
-static char s_minutes_buffer[12];
+static Layer *s_ring_layer;
+static TextLayer *s_clock_layer;
+static char s_clock_buffer[16];
 
 static time_t s_start_time;
 static int s_next_milestone_seconds = MILESTONE_SECONDS;
-static int s_displayed_minutes = -1;
+static bool s_timer_running = true;
 
 // One read-only on/off sequence serves every milestone: N pulses use the first
 // 2N - 1 segments. It must be static because the vibe driver reads it after
@@ -26,22 +30,17 @@ static const uint32_t s_pulse_segments[2 * MILESTONE_COUNT - 1] = {
     PULSE_GAP_MS, PULSE_ON_MS, PULSE_GAP_MS, PULSE_ON_MS, PULSE_GAP_MS,
     PULSE_ON_MS};
 
-static TextLayer *create_centered_text_layer(GFont font, const char *sample,
-                                             int top, GRect bounds) {
-  GSize size = graphics_text_layout_get_content_size(
-      sample, font, bounds, GTextOverflowModeFill, GTextAlignmentCenter);
-  TextLayer *layer = text_layer_create(
-      GRect(0, top, bounds.size.w, size.h + 2));
-  text_layer_set_background_color(layer, GColorClear);
-  text_layer_set_text_alignment(layer, GTextAlignmentCenter);
-  text_layer_set_font(layer, font);
-  return layer;
-}
-
-static void show_done(void) {
-  layer_set_hidden(text_layer_get_layer(s_minutes_layer), true);
-  layer_set_hidden(text_layer_get_layer(s_label_layer), true);
-  layer_set_hidden(text_layer_get_layer(s_done_layer), false);
+static int session_elapsed_seconds(void) {
+  // Wall-clock elapsed time keeps the milestones on schedule even if a tick
+  // is missed.
+  int elapsed = (int)(time(NULL) - s_start_time);
+  if (elapsed < 0) {
+    return 0;
+  }
+  if (elapsed > TOTAL_SECONDS) {
+    return TOTAL_SECONDS;
+  }
+  return elapsed;
 }
 
 static void pulse_for_milestone(int elapsed_seconds) {
@@ -55,29 +54,40 @@ static void pulse_for_milestone(int elapsed_seconds) {
   vibes_enqueue_custom_pattern(pattern);
 }
 
-static void update_minutes_left(int minutes_left) {
-  if (minutes_left == s_displayed_minutes) {
-    return;
-  }
-  s_displayed_minutes = minutes_left;
-  snprintf(s_minutes_buffer, sizeof(s_minutes_buffer), "%d", minutes_left);
-  text_layer_set_text(s_minutes_layer, s_minutes_buffer);
+static void update_clock(void) {
+  // This honours the user's 12/24h preference and appends AM/PM for 12h, which
+  // a watchface needs to distinguish e.g. 1:00 AM from 1:00 PM.
+  clock_copy_time_string(s_clock_buffer, sizeof(s_clock_buffer));
+  text_layer_set_text(s_clock_layer, s_clock_buffer);
+}
+
+static void ring_update_proc(Layer *layer, GContext *ctx) {
+  GRect bounds = layer_get_bounds(layer);
+  graphics_context_set_antialiased(ctx, true);
+  graphics_context_set_fill_color(ctx, GColorDarkGray);
+  graphics_fill_radial(ctx, bounds, GOvalScaleModeFitCircle, RING_THICKNESS,
+                       DEG_TO_TRIGANGLE(0),
+                       DEG_TO_TRIGANGLE(360 * session_elapsed_seconds() /
+                                        TOTAL_SECONDS));
 }
 
 static void tick_handler(struct tm *tick_time, TimeUnits units_changed) {
-  // Wall-clock elapsed time keeps the milestones on schedule even if a tick is missed.
-  int elapsed_seconds = (int)(time(NULL) - s_start_time);
-  int remaining_seconds = TOTAL_SECONDS - elapsed_seconds;
-  if (remaining_seconds < 0) {
-    remaining_seconds = 0;
+  // The clock and the ring only change once a minute, so the once-per-second
+  // handler does no redraw work on seconds ticks.
+  if (units_changed & MINUTE_UNIT) {
+    update_clock();
+    layer_mark_dirty(s_ring_layer);
   }
-  update_minutes_left((remaining_seconds + 59) / 60);
 
+  if (!s_timer_running) {
+    return;
+  }
+
+  int elapsed_seconds = session_elapsed_seconds();
   while (s_next_milestone_seconds <= elapsed_seconds) {
     pulse_for_milestone(s_next_milestone_seconds);
     if (s_next_milestone_seconds == TOTAL_SECONDS) {
-      show_done();
-      tick_timer_service_unsubscribe();
+      s_timer_running = false;
       return;
     }
     s_next_milestone_seconds += MILESTONE_SECONDS;
@@ -88,53 +98,42 @@ static void window_load(Window *window) {
   Layer *root = window_get_root_layer(window);
   GRect bounds = layer_get_bounds(root);
 
-  GFont number_font =
-      fonts_get_system_font(FONT_KEY_LECO_60_BOLD_NUMBERS_AM_PM);
-  GFont label_font = fonts_get_system_font(FONT_KEY_GOTHIC_18);
-  GFont done_font = fonts_get_system_font(FONT_KEY_BITHAM_42_BOLD);
+  s_ring_layer = layer_create(bounds);
+  layer_set_update_proc(s_ring_layer, ring_update_proc);
+  layer_add_child(root, s_ring_layer);
 
-  GSize number_size = graphics_text_layout_get_content_size(
-      "60", number_font, bounds, GTextOverflowModeFill, GTextAlignmentCenter);
-  GSize label_size = graphics_text_layout_get_content_size(
-      "minutes left", label_font, bounds, GTextOverflowModeFill,
+  GFont clock_font = fonts_get_system_font(FONT_KEY_BITHAM_42_BOLD);
+  GSize clock_size = graphics_text_layout_get_content_size(
+      "00:00 PM", clock_font, bounds, GTextOverflowModeFill,
       GTextAlignmentCenter);
-  int gap = 4;
-  int block_height = number_size.h + gap + label_size.h;
-  int top = (bounds.size.h - block_height) / 2;
-
-  s_minutes_layer = create_centered_text_layer(number_font, "60", top, bounds);
-  layer_add_child(root, text_layer_get_layer(s_minutes_layer));
-
-  s_label_layer = create_centered_text_layer(
-      label_font, "minutes left", top + number_size.h + gap, bounds);
-  text_layer_set_text(s_label_layer, "minutes left");
-  layer_add_child(root, text_layer_get_layer(s_label_layer));
-
-  s_done_layer = create_centered_text_layer(
-      done_font, "Done", (bounds.size.h - 50) / 2, bounds);
-  text_layer_set_text(s_done_layer, "Done");
-  layer_add_child(root, text_layer_get_layer(s_done_layer));
-  layer_set_hidden(text_layer_get_layer(s_done_layer), true);
+  s_clock_layer = text_layer_create(
+      GRect(0, (bounds.size.h - clock_size.h) / 2, bounds.size.w,
+            clock_size.h + 4));
+  text_layer_set_background_color(s_clock_layer, GColorClear);
+  text_layer_set_text_color(s_clock_layer, GColorWhite);
+  text_layer_set_text_alignment(s_clock_layer, GTextAlignmentCenter);
+  text_layer_set_font(s_clock_layer, clock_font);
+  layer_add_child(root, text_layer_get_layer(s_clock_layer));
 }
 
 static void window_unload(Window *window) {
-  text_layer_destroy(s_minutes_layer);
-  text_layer_destroy(s_label_layer);
-  text_layer_destroy(s_done_layer);
+  layer_destroy(s_ring_layer);
+  text_layer_destroy(s_clock_layer);
 }
 
 static void init(void) {
   s_start_time = time(NULL);
 
   s_window = window_create();
+  window_set_background_color(s_window, GColorBlack);
   window_set_window_handlers(s_window, (WindowHandlers){
                                            .load = window_load,
                                            .unload = window_unload,
                                        });
   window_stack_push(s_window, true);
 
+  update_clock();
   tick_timer_service_subscribe(SECOND_UNIT, tick_handler);
-  update_minutes_left((TOTAL_SECONDS + 59) / 60);
 }
 
 static void deinit(void) {
