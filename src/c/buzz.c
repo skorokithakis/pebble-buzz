@@ -1,8 +1,10 @@
 #include <pebble.h>
 
-#define TOTAL_SECONDS (60 * 60)
-#define MILESTONE_SECONDS (10 * 60)
-#define MILESTONE_COUNT (TOTAL_SECONDS / MILESTONE_SECONDS)
+#define NORMAL_TOTAL_SECONDS (60 * 60)
+#define NORMAL_MILESTONE_SECONDS (10 * 60)
+#define TEST_TOTAL_SECONDS (6 * 60)
+#define TEST_MILESTONE_SECONDS 60
+#define MILESTONE_COUNT 6
 
 #define PULSE_ON_MS 120
 #define PULSE_GAP_MS 280
@@ -12,13 +14,27 @@
 // still renders clearly against the black background.
 #define RING_THICKNESS 6
 
+typedef struct {
+  int total_seconds;
+  int milestone_seconds;
+  GColor ring_color;
+} Mode;
+
+enum { MODE_NORMAL, MODE_TEST, MODE_COUNT };
+
+static const Mode s_modes[MODE_COUNT] = {
+    {NORMAL_TOTAL_SECONDS, NORMAL_MILESTONE_SECONDS, GColorDarkGray},
+    {TEST_TOTAL_SECONDS, TEST_MILESTONE_SECONDS, GColorRed},
+};
+
 static Window *s_window;
 static Layer *s_ring_layer;
 static TextLayer *s_clock_layer;
 static char s_clock_buffer[16];
 
+static int s_mode_index = MODE_NORMAL;
 static time_t s_start_time;
-static int s_next_milestone_seconds = MILESTONE_SECONDS;
+static int s_next_milestone_seconds;
 static bool s_timer_running = true;
 
 // One read-only on/off sequence serves every milestone: N pulses use the first
@@ -37,14 +53,12 @@ static int session_elapsed_seconds(void) {
   if (elapsed < 0) {
     return 0;
   }
-  if (elapsed > TOTAL_SECONDS) {
-    return TOTAL_SECONDS;
-  }
   return elapsed;
 }
 
 static void pulse_for_milestone(int elapsed_seconds) {
-  int pulse_count = elapsed_seconds / MILESTONE_SECONDS;
+  const Mode *mode = &s_modes[s_mode_index];
+  int pulse_count = elapsed_seconds / mode->milestone_seconds;
   VibePattern pattern = {
       .durations = s_pulse_segments,
       .num_segments = 2 * pulse_count - 1,
@@ -63,18 +77,48 @@ static void update_clock(void) {
 
 static void ring_update_proc(Layer *layer, GContext *ctx) {
   GRect bounds = layer_get_bounds(layer);
+  const Mode *mode = &s_modes[s_mode_index];
+  int elapsed_seconds = session_elapsed_seconds();
+  if (elapsed_seconds > mode->total_seconds) {
+    elapsed_seconds = mode->total_seconds;
+  }
   graphics_context_set_antialiased(ctx, true);
-  graphics_context_set_fill_color(ctx, GColorDarkGray);
+  graphics_context_set_fill_color(ctx, mode->ring_color);
   graphics_fill_radial(ctx, bounds, GOvalScaleModeFitCircle, RING_THICKNESS,
                        DEG_TO_TRIGANGLE(0),
-                       DEG_TO_TRIGANGLE(360 * session_elapsed_seconds() /
-                                        TOTAL_SECONDS));
+                       DEG_TO_TRIGANGLE(360 * elapsed_seconds /
+                                        mode->total_seconds));
+}
+
+static void start_session(void) {
+  const Mode *mode = &s_modes[s_mode_index];
+  s_start_time = time(NULL);
+  s_next_milestone_seconds = mode->milestone_seconds;
+  s_timer_running = true;
+  layer_mark_dirty(s_ring_layer);
+}
+
+static void toggle_mode(void) {
+  s_mode_index = (s_mode_index + 1) % MODE_COUNT;
+  start_session();
+}
+
+static void select_long_click_handler(ClickRecognizerRef recognizer,
+                                      void *context) {
+  toggle_mode();
+}
+
+static void click_config_provider(void *context) {
+  window_long_click_subscribe(BUTTON_ID_SELECT, 0, select_long_click_handler,
+                              NULL);
 }
 
 static void tick_handler(struct tm *tick_time, TimeUnits units_changed) {
-  // The clock and the ring only change once a minute, so the once-per-second
-  // handler does no redraw work on seconds ticks.
-  if (units_changed & MINUTE_UNIT) {
+  // The clock and the ring change visibly only once a minute, so ordinary
+  // seconds ticks do no redraw work. Milestones redraw the ring separately
+  // below, because they rarely fall on a clock minute.
+  bool minute_changed = (units_changed & MINUTE_UNIT) != 0;
+  if (minute_changed) {
     update_clock();
     layer_mark_dirty(s_ring_layer);
   }
@@ -83,14 +127,31 @@ static void tick_handler(struct tm *tick_time, TimeUnits units_changed) {
     return;
   }
 
+  const Mode *mode = &s_modes[s_mode_index];
+  bool milestone_reached = false;
   int elapsed_seconds = session_elapsed_seconds();
   while (s_next_milestone_seconds <= elapsed_seconds) {
     pulse_for_milestone(s_next_milestone_seconds);
-    if (s_next_milestone_seconds == TOTAL_SECONDS) {
-      s_timer_running = false;
-      return;
+    milestone_reached = true;
+
+    if (s_next_milestone_seconds == mode->total_seconds) {
+      if (s_mode_index == MODE_NORMAL) {
+        s_timer_running = false;
+        break;
+      }
+      // Test mode repeats its cycle until the user leaves. Advancing the
+      // start time by a whole cycle rather than to "now" keeps every later
+      // milestone aligned with the original schedule when a tick arrives late.
+      s_start_time += mode->total_seconds;
+      s_next_milestone_seconds = mode->milestone_seconds;
+      elapsed_seconds = session_elapsed_seconds();
+      continue;
     }
-    s_next_milestone_seconds += MILESTONE_SECONDS;
+    s_next_milestone_seconds += mode->milestone_seconds;
+  }
+
+  if (milestone_reached) {
+    layer_mark_dirty(s_ring_layer);
   }
 }
 
@@ -122,16 +183,16 @@ static void window_unload(Window *window) {
 }
 
 static void init(void) {
-  s_start_time = time(NULL);
-
   s_window = window_create();
   window_set_background_color(s_window, GColorBlack);
   window_set_window_handlers(s_window, (WindowHandlers){
                                            .load = window_load,
                                            .unload = window_unload,
                                        });
+  window_set_click_config_provider(s_window, click_config_provider);
   window_stack_push(s_window, true);
 
+  start_session();
   update_clock();
   tick_timer_service_subscribe(SECOND_UNIT, tick_handler);
 }
