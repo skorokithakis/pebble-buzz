@@ -64,16 +64,20 @@ static int session_elapsed_seconds(void) {
   return elapsed;
 }
 
-static void pulse_for_milestone(int elapsed_seconds) {
-  const Mode *mode = &s_modes[s_mode_index];
-  int pulse_count = elapsed_seconds / mode->milestone_seconds;
+static void pulse(int pulse_count) {
   VibePattern pattern = {
       .durations = s_pulse_segments,
       .num_segments = 2 * pulse_count - 1,
   };
+  vibes_enqueue_custom_pattern(pattern);
+}
+
+static void pulse_for_milestone(int elapsed_seconds) {
+  const Mode *mode = &s_modes[s_mode_index];
+  int pulse_count = elapsed_seconds / mode->milestone_seconds;
   APP_LOG(APP_LOG_LEVEL_INFO, "Pulse event: %d seconds elapsed, %d short pulses",
           elapsed_seconds, pulse_count);
-  vibes_enqueue_custom_pattern(pattern);
+  pulse(pulse_count);
 }
 
 static void update_clock(void) {
@@ -126,6 +130,8 @@ static void start_session(void) {
 static void toggle_mode(void) {
   s_mode_index = (s_mode_index + 1) % MODE_COUNT;
   start_session();
+  // The new ring starts empty, so without a tap nothing confirms the switch.
+  pulse(1);
 }
 
 static void select_long_click_handler(ClickRecognizerRef recognizer,

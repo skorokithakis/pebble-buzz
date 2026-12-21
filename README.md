@@ -12,10 +12,11 @@ the Pebble SDK.
 - Every 10 minutes elapsed, the watch pulses: 1 pulse at 10 minutes, 2 at 20,
   up to 6 at 60. After the last pulse the ring stays full and the clock keeps
   showing the time.
-- Holding Select toggles test mode. Test mode restarts the session with
-  1-minute pulses (1 at 1 minute, up to 6 at 6 minutes), then repeats the
-  cycle, with a red ring that fills over each 6-minute cycle. Holding Select
-  again returns to a fresh normal 60-minute session with the grey ring.
+- Holding Select toggles test mode and gives one tap to confirm. Test mode
+  restarts the session with 1-minute pulses (1 at 1 minute, up to 6 at 6
+  minutes), then repeats the cycle, with a red ring that fills over each
+  6-minute cycle. Holding Select again returns to a fresh normal 60-minute
+  session with the grey ring.
 - Back closes the app.
 
 ## Building & running
