@@ -6,7 +6,8 @@
 #define TEST_MILESTONE_SECONDS 60
 #define MILESTONE_COUNT 6
 
-#define PULSE_ON_MS 120
+// Short enough to feel like a tap: longer pulses felt like a buzz on the wrist.
+#define PULSE_ON_MS 60
 #define PULSE_GAP_MS 280
 
 // The ring hugs the screen edge and stays thin so the display reads as a plain
