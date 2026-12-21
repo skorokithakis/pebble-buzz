@@ -6,8 +6,9 @@ the Pebble SDK.
 ## Behavior
 
 - A 60-minute timer starts immediately on launch. The screen is a plain
-  watchface: black background, the current time in the centre, and a thin ring
-  at the screen edge that fills clockwise as the hour passes.
+  watchface: black background, the current time in large numerals in the
+  centre, a small AM/PM below it in 12-hour mode, and a thin ring at the screen
+  edge that fills clockwise as the hour passes.
 - Every 10 minutes elapsed, the watch pulses: 1 pulse at 10 minutes, 2 at 20,
   up to 6 at 60. After the last pulse the ring stays full and the clock keeps
   showing the time.

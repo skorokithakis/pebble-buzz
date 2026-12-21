@@ -14,6 +14,11 @@
 // still renders clearly against the black background.
 #define RING_THICKNESS 6
 
+// LECO_60's digits occupy the lower 42 px of the font's 60 px line box, so the
+// line box needs to move up half of the 18 px blank band above them to centre
+// the visible digits on the screen.
+#define CLOCK_VISUAL_OFFSET_Y (-9)
+
 typedef struct {
   int total_seconds;
   int milestone_seconds;
@@ -30,7 +35,9 @@ static const Mode s_modes[MODE_COUNT] = {
 static Window *s_window;
 static Layer *s_ring_layer;
 static TextLayer *s_clock_layer;
+static TextLayer *s_am_pm_layer;
 static char s_clock_buffer[16];
+static char s_am_pm_buffer[16];
 
 static int s_mode_index = MODE_NORMAL;
 static time_t s_start_time;
@@ -69,10 +76,27 @@ static void pulse_for_milestone(int elapsed_seconds) {
 }
 
 static void update_clock(void) {
-  // This honours the user's 12/24h preference and appends AM/PM for 12h, which
-  // a watchface needs to distinguish e.g. 1:00 AM from 1:00 PM.
-  clock_copy_time_string(s_clock_buffer, sizeof(s_clock_buffer));
-  text_layer_set_text(s_clock_layer, s_clock_buffer);
+  // The time uses the largest system numbers font so the widest times (12:58
+  // and 20:08) still fit on one line inside the ring. In 12-hour mode the
+  // suffix sits on a separate small line below so it does not widen the time
+  // and the time keeps the same position in both formats.
+  time_t now = time(NULL);
+  struct tm *tick_time = localtime(&now);
+  bool is_24h = clock_is_24h_style();
+  strftime(s_clock_buffer, sizeof(s_clock_buffer), is_24h ? "%H:%M" : "%l:%M",
+           tick_time);
+  const char *time_text = s_clock_buffer;
+  if (!is_24h && time_text[0] == ' ') {
+    time_text++;
+  }
+  text_layer_set_text(s_clock_layer, time_text);
+
+  if (is_24h) {
+    text_layer_set_text(s_am_pm_layer, "");
+  } else {
+    strftime(s_am_pm_buffer, sizeof(s_am_pm_buffer), "%p", tick_time);
+    text_layer_set_text(s_am_pm_layer, s_am_pm_buffer);
+  }
 }
 
 static void ring_update_proc(Layer *layer, GContext *ctx) {
@@ -163,23 +187,37 @@ static void window_load(Window *window) {
   layer_set_update_proc(s_ring_layer, ring_update_proc);
   layer_add_child(root, s_ring_layer);
 
-  GFont clock_font = fonts_get_system_font(FONT_KEY_BITHAM_42_BOLD);
+  GFont clock_font =
+      fonts_get_system_font(FONT_KEY_LECO_60_BOLD_NUMBERS_AM_PM);
   GSize clock_size = graphics_text_layout_get_content_size(
-      "00:00 PM", clock_font, bounds, GTextOverflowModeFill,
+      "00:00", clock_font, bounds, GTextOverflowModeFill,
       GTextAlignmentCenter);
-  s_clock_layer = text_layer_create(
-      GRect(0, (bounds.size.h - clock_size.h) / 2, bounds.size.w,
-            clock_size.h + 4));
+  int clock_y =
+      (bounds.size.h - clock_size.h) / 2 + CLOCK_VISUAL_OFFSET_Y;
+  s_clock_layer =
+      text_layer_create(GRect(0, clock_y, bounds.size.w, clock_size.h + 4));
   text_layer_set_background_color(s_clock_layer, GColorClear);
   text_layer_set_text_color(s_clock_layer, GColorWhite);
   text_layer_set_text_alignment(s_clock_layer, GTextAlignmentCenter);
   text_layer_set_font(s_clock_layer, clock_font);
   layer_add_child(root, text_layer_get_layer(s_clock_layer));
+
+  GFont am_pm_font = fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD);
+  GSize am_pm_size = graphics_text_layout_get_content_size(
+      "AM", am_pm_font, bounds, GTextOverflowModeFill, GTextAlignmentCenter);
+  s_am_pm_layer = text_layer_create(
+      GRect(0, clock_y + clock_size.h, bounds.size.w, am_pm_size.h + 4));
+  text_layer_set_background_color(s_am_pm_layer, GColorClear);
+  text_layer_set_text_color(s_am_pm_layer, GColorWhite);
+  text_layer_set_text_alignment(s_am_pm_layer, GTextAlignmentCenter);
+  text_layer_set_font(s_am_pm_layer, am_pm_font);
+  layer_add_child(root, text_layer_get_layer(s_am_pm_layer));
 }
 
 static void window_unload(Window *window) {
   layer_destroy(s_ring_layer);
   text_layer_destroy(s_clock_layer);
+  text_layer_destroy(s_am_pm_layer);
 }
 
 static void init(void) {
