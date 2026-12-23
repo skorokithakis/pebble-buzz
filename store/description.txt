@@ -1,0 +1,5 @@
+A discreet 60-minute timer for massage sessions. It starts when you open it and looks like a plain watchface: the time, with a thin ring that fills over the hour.
+
+Every 10 minutes the watch taps your wrist: once at 10 minutes, twice at 20, up to six times at 60. You always know how far along you are without looking.
+
+Hold Select for test mode, which taps every minute. Hold it again to start a new 60-minute session. Press Back to exit. The timer stops when you close the app.

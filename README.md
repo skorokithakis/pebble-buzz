@@ -27,10 +27,29 @@ pebble install --emulator gabbro
 pebble logs
 ```
 
+## Publishing
+
+`store/` holds the appstore listing assets: the description, the small and large
+icons, and the gabbro screenshots. Screenshot names must start with `gabbro_`,
+because the publish tool reads the platform from the prefix.
+
+```sh
+pebble publish --non-interactive \
+  --name "Buzz Massage Timer" \
+  --description "$(cat store/description.txt)" \
+  --source https://github.com/skorokithakis/pebble-buzz \
+  --category health \
+  --icon-small store/icon-small.png \
+  --icon-large store/icon-large.png \
+  --screenshots store/gabbro_*.png
+```
+
 ## Project layout
 
 ```
 src/c/           C source for the watchapp
+resources/       Images bundled into the app (launcher icon)
+store/           Appstore listing assets
 package.json     Project metadata (UUID, platforms, resources, message keys)
 wscript          Build rules
 ```
