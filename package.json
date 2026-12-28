@@ -36,6 +36,9 @@
           "menuIcon": true
         }
       ]
+    },
+    "images": {
+      "list": "https://raw.githubusercontent.com/skorokithakis/pebble-buzz/main/store/icon-small.png"
     }
   }
 }
