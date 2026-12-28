@@ -1,0 +1,62 @@
+[
+  {
+    "type": "heading",
+    "defaultValue": "Timer",
+    "size": 1
+  },
+  {
+    "type": "text",
+    "id": "delivery-error",
+    "defaultValue": "Could not send settings to your watch. Save again."
+  },
+  {
+    "type": "section",
+    "items": [
+      {
+        "type": "slider",
+        "messageKey": "INTERVAL_MINUTES",
+        "label": "Interval (minutes)",
+        "min": 1,
+        "max": 20,
+        "step": 1,
+        "defaultValue": 10
+      },
+      {
+        "type": "slider",
+        "messageKey": "MILESTONE_COUNT",
+        "label": "Milestones",
+        "min": 1,
+        "max": 10,
+        "step": 1,
+        "defaultValue": 6
+      },
+      {
+        "type": "text",
+        "id": "session-duration",
+        "defaultValue": "Session duration: 60 minutes"
+      },
+      {
+        "type": "slider",
+        "messageKey": "SHORT_PULSE_MS",
+        "label": "Short pulse (ms)",
+        "min": 20,
+        "max": 200,
+        "step": 10,
+        "defaultValue": 60
+      },
+      {
+        "type": "slider",
+        "messageKey": "LONG_PULSE_MS",
+        "label": "Long pulse (ms)",
+        "min": 100,
+        "max": 600,
+        "step": 20,
+        "defaultValue": 400
+      }
+    ]
+  },
+  {
+    "type": "submit",
+    "defaultValue": "Save"
+  }
+]

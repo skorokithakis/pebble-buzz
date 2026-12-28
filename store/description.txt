@@ -1,5 +1,5 @@
-A discreet 60-minute timer for massage sessions. It starts when you open it and looks like a plain watchface: the time, with a thin ring that fills over the hour.
+A discreet massage timer for Pebble Round 2. It starts when you open it and looks like a plain watchface: the time, with a thin ring that fills as the session passes.
 
-Every 10 minutes the watch taps your wrist: once at 10 minutes, twice at 20, up to six times at 60. You always know how far along you are without looking.
+Set the interval from 1 to 20 minutes, the number of milestones from 1 to 10, and the short and long pulse lengths from the phone app. The watch vibrates at each milestone with one long pulse per five milestones and short pulses for the remainder, so you can tell how far along you are without looking. Saving settings plays a long-short-short preview after three seconds.
 
-Hold Select for test mode, which taps every minute. Hold it again to start a new 60-minute session. Press Back to exit. The timer stops when you close the app.
+Hold Select for test mode, which runs a repeating six-minute cycle with one-minute milestones. Hold it again to start a new normal session. Press Back to exit.

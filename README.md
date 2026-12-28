@@ -1,22 +1,32 @@
 # Buzz
 
-A 60-minute massage timer for the Pebble Round 2 (gabbro), written in C using
-the Pebble SDK.
+A configurable massage timer for the Pebble Round 2 (gabbro), written in C
+using the Pebble SDK.
 
 ## Behavior
 
-- A 60-minute timer starts immediately on launch. The screen is a plain
-  watchface: black background, the current time in large numerals in the
-  centre, a small AM/PM below it in 12-hour mode, and a thin ring at the screen
-  edge that fills clockwise as the hour passes.
-- Every 10 minutes elapsed, the watch pulses: 1 pulse at 10 minutes, 2 at 20,
-  up to 6 at 60. After the last pulse the ring stays full and the clock keeps
-  showing the time.
+- A timer starts immediately on launch. The screen is a plain watchface: black
+  background, the current time in large numerals in the centre, a small AM/PM
+  below it in 12-hour mode, and a thin ring at the screen edge that fills
+  clockwise as the session passes.
+- The phone settings page configures the interval between milestones, the
+  number of milestones, and the short and long pulse lengths. The session runs
+  for interval × milestones, so the default 10-minute interval with 6 milestones
+  is a 60-minute session. Interval and milestone changes apply to the next
+  normal session; pulse length changes apply immediately.
+- Each milestone vibrates a pattern of long and short pulses with 280 ms gaps.
+  One long pulse represents five milestones, and short pulses represent the
+  remainder: for example, 5 milestones is one long pulse, 7 is long-short-short,
+  and 10 is two long pulses. After the final milestone the ring stays full and
+  the clock keeps showing the time.
+- Saving settings sends them to the watch even if unchanged. Three seconds after
+  each save the watch plays a long-short-short preview; saving again before it
+  plays replaces the pending preview. Preview vibrations do not reset the
+  session and real timer alerts take priority over them.
 - Holding Select toggles test mode and gives one tap to confirm. Test mode
-  restarts the session with 1-minute pulses (1 at 1 minute, up to 6 at 6
-  minutes), then repeats the cycle, with a red ring that fills over each
-  6-minute cycle. Holding Select again returns to a fresh normal 60-minute
-  session with the grey ring.
+  restarts the session with 1-minute milestones over a repeating 6-minute
+  cycle, using a red ring. Holding Select again returns to a fresh normal
+  session with the grey ring and saved interval and milestone settings.
 - Back closes the app.
 
 ## Building & running
@@ -48,6 +58,7 @@ pebble publish --non-interactive \
 
 ```
 src/c/           C source for the watchapp
+src/pkjs/        PebbleKit JS phone settings page
 resources/       Images bundled into the app (launcher icon)
 store/           Appstore listing assets
 package.json     Project metadata (UUID, platforms, resources, message keys)

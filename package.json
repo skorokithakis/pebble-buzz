@@ -4,12 +4,23 @@
   "version": "1.0.0",
   "keywords": ["pebble-app"],
   "private": true,
-  "dependencies": {},
+  "dependencies": {
+    "@rebble/clay": "^1.1.0"
+  },
   "pebble": {
     "displayName": "Buzz",
     "uuid": "2f0e6f0e-7d5a-4a1c-9b5e-3a9f2c6d8b41",
     "sdkVersion": "3",
     "enableMultiJS": true,
+    "capabilities": [
+      "configurable"
+    ],
+    "messageKeys": {
+      "INTERVAL_MINUTES": 10000,
+      "MILESTONE_COUNT": 10001,
+      "SHORT_PULSE_MS": 10002,
+      "LONG_PULSE_MS": 10003
+    },
     "targetPlatforms": [
       "gabbro"
     ],
