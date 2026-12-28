@@ -1,7 +1,7 @@
 {
   "name": "buzz",
   "author": "Stavros Korokithakis",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "keywords": ["pebble-app"],
   "private": true,
   "dependencies": {
@@ -38,7 +38,8 @@
       ]
     },
     "images": {
-      "list": "https://raw.githubusercontent.com/skorokithakis/pebble-buzz/main/store/icon-small.png"
+      "list": "https://raw.githubusercontent.com/skorokithakis/pebble-buzz/main/store/icon-small.png",
+      "screenshot": "https://raw.githubusercontent.com/skorokithakis/pebble-buzz/main/store/gabbro_normal.png"
     }
   }
 }
